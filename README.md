@@ -341,6 +341,11 @@ Node.js標準の node:test を使い、対象の検出、サンプル・公開�
 - [過去にコミットした.envはGitの履歴から読める](https://qiita.com/supportapp3/items/5833f7d38254ad4f6cf6)
 - [pre-commitで.envや鍵のコミットを止める](https://qiita.com/supportapp3/items/d10c7f510955059f53dc)
 - [.npmignoreがあると.envがnpmパッケージに入る](https://qiita.com/supportapp3/items/fa4f271888e6f6899100)
+- [claude mcp add -e で渡した API キーは .mcp.json や ~/.claude/backups に平文で残る](https://qiita.com/supportapp3/items/0b9ae8203efe03bf1805)
+- [claude mcp add --header の Authorization は .mcp.json に平文](https://qiita.com/supportapp3/items/b73c21efacc605616bf9)
+- [claude mcp get / codex mcp get --json は MCP の API キーをそのまま出す](https://qiita.com/supportapp3/items/d8d15ba02b2937aa293f)
+- [codex login --with-api-key の API キーは ~/.codex/auth.json に平文で残る](https://qiita.com/supportapp3/items/8124ba9be236314cc5f2)
+- [Codex CLI に貼った API キーは ~/.codex/sessions と SQLite に平文で残る](https://qiita.com/supportapp3/items/48ddf2dba69dc2382f41)
 
 ## ライセンス
 
