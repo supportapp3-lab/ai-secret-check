@@ -189,6 +189,21 @@ Claude Code の `projects/` 配下にある `.jsonl` と、Codex CLI の `sessio
 
 Claude Code のログ保存先は `CLAUDE_CONFIG_DIR` が設定されていればその `projects/`、未設定なら `~/.claude/projects/` です。Codex CLI は `CODEX_HOME` が設定されていればその `sessions/` と `archived_sessions/`、未設定なら `~/.codex/` 配下を確認します。Codex の `archived_sessions/` は直下の rollout ファイルだけが対象です。存在しないディレクトリは対象0件として扱い、リンクはたどりません。Codex の SQLite ファイル（`state_*.sqlite`、`thread_history_*.sqlite` など）と `history.jsonl` は対象外です。既知形式以外の鍵や値は検出しません。見つからないことは安全の保証ではありません。
 
+#### scan-logs の対象と対象外
+
+| 保存先 | scan-logs の対象か | 備考 |
+| --- | --- | --- |
+| Claude Code `~/.claude/projects/**/*.jsonl` | 対象 | `CLAUDE_CONFIG_DIR` があればその `projects/` を確認します。 |
+| Codex CLI `~/.codex/sessions/`（再帰）の `rollout-*.jsonl`、`archived_sessions/` 直下 | 対象 | `CODEX_HOME` があればそのディレクトリを確認します。 |
+| Claude Code `~/.claude/history.jsonl` | 対象外 |  |
+| Claude Code `~/.claude/file-history/` | 対象外 |  |
+| Claude Code の `/heapdump` が書く `*.heapsnapshot`（`~/Desktop` またはホーム直下） | 対象外 |  |
+| Codex CLI `~/.codex/history.jsonl` | 対象外 |  |
+| Codex CLI の SQLite（`state_*.sqlite`、`thread_history_*.sqlite` など） | 対象外 |  |
+| Codex CLI `~/.codex/shell_snapshots/` | 対象外 |  |
+
+対象外の保存先は、関連記事（Qiita）の確認コマンドで手で確かめてください。
+
 この版はローカルの Claude Code / Codex CLI ログ保存仕様を前提にした試験版で、ファイルは読み取るだけです。変更・削除・通信はしません。終了コードは一致なし=0、一致あり=1、使い方または読み取りエラー=2 です。テストには一時ディレクトリのダミーログだけを使います。
 
 ### シェル履歴の鍵点検
@@ -359,6 +374,20 @@ Cursor ignore rules, Codex permission profiles, Claude Code conversation logs,
 and `.env` paths recorded in Git history. It does not print secret values, modify
 files, or make network requests. Results are advisory and do not guarantee that
 secrets are protected.
+
+### scan-logs target scope
+
+`scan-logs` checks these conversation logs:
+
+- Claude Code `~/.claude/projects/**/*.jsonl` (or the configured `CLAUDE_CONFIG_DIR/projects/`).
+- Codex CLI `rollout-*.jsonl` files under `~/.codex/sessions/` recursively and directly under `archived_sessions/` (or the configured `CODEX_HOME`).
+
+It does not check these locations:
+
+- Claude Code `~/.claude/history.jsonl`, `~/.claude/file-history/`, or `*.heapsnapshot` files written by `/heapdump` under `~/Desktop` or the home directory.
+- Codex CLI `~/.codex/history.jsonl`, SQLite files such as `state_*.sqlite` and `thread_history_*.sqlite`, or `~/.codex/shell_snapshots/`.
+
+Use the verification commands in the related Qiita articles to check excluded locations manually.
 
 `scan-code [directory] [--json]` is a separate, explicit opt-in source-content check;
 omitting the directory uses cwd. The existing filename-only `scan` behavior is unchanged.
