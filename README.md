@@ -4,7 +4,7 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 
 役に立ったら Star を押してもらえると、続けて改善する励みになります。見落としや誤検出は Issue で教えてください。
 
-次の11項目を点検します。
+次の12項目を点検します。
 
 - Claude Codeの `permissions.deny`
 - Cursorの `.cursorignore`
@@ -17,6 +17,7 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 - 作業ディレクトリと親階層にある指示ファイルの場所とサイズ（`scan-instructions`）
 - 明示的opt-inで、ソース内の `debuglevel=1`、URLクエリの `api_key`、エラー丸ごと出力、pytest の `-l` / `--showlocals` 設定の危険候補（`scan-code`）
 - 明示的opt-inで、対象直下の `.mcp.json` と `.codex/config.toml` にある MCP の環境変数・ヘッダー値の候補（`scan-code`）
+- Linux上の実行ユーザー自身のCodex app-serverに残る秘密関連の環境変数名（`scan-processes`、値は出しません）
 
 ## 出力例
 
@@ -69,6 +70,8 @@ node bin/ai-secret-check.js scan-code ./対象ディレクトリ --claude-json -
 node bin/ai-secret-check.js scan-logs
 node bin/ai-secret-check.js scan-shell-history
 node bin/ai-secret-check.js scan-python-startup
+node bin/ai-secret-check.js scan-processes
+node bin/ai-secret-check.js scan-processes --json
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ --json
 node bin/ai-secret-check.js scan-instructions
@@ -327,6 +330,8 @@ node bin/ai-secret-check.js scan-dist --out build
 
 `scan-shell-history` は指定された履歴を読み取り、表示名・形式名・行数だけを出します。値・該当行・生のエラーを出力せず、ファイルの作成・変更・削除、`history`などの外部コマンド実行、外部通信は行いません。
 
+`scan-processes` はLinuxのみ対応し、実行ユーザー自身のプロセスに限定して `/proc` を読み取ります。コマンド行に `app-server` を含み、実行ファイル名またはパスに `codex` を含むプロセスのうち、環境変数名に `KEY`・`TOKEN`・`SECRET`・`PASSWORD` のいずれかを含む名前だけを報告します。値は出力せず、読み取った環境バッファは走査後に消去します。出力にはPID、種別、名前だけを含み、読めないPIDは黙って飛ばします。`--json` でも値や生のエラーは含みません。該当する名前があれば終了コード1、なければ0、プロセス一覧を確認できない場合は2です。WindowsやmacOSでは未対応と表示して0で終了します。プロセスを停止したり、通信したりしません。ヒントとして、`codex app-server daemon stop` の後も `pid-update-loop` が残る場合があり、次回は `--no-daemon` で起動するとデーモンを作らないことを表示します。値を出さなくても検出結果は安全の保証にはなりません。
+
 `scan`は対象ファイルの中身や値を開かず、表示もしません。.claude/settings.json、.claude/settings.local.json、ユーザー設定（~/.claude/settings.json または CLAUDE_CONFIG_DIR/settings.json）、.cursorignore は設定確認に必要な場合だけ読みます。Codexのユーザー設定と対象直下の .codex/config.toml は上記の判定に必要な範囲で解析し、トークンなど無関係な設定値や解析に失敗した行の内容は出力しません。.claudeignore は存在のみを確認します。スキャンは読み取り専用で、ファイルの作成・変更・削除をせず、外部コマンドの実行や外部通信もしません。
 
 `scan-dist`は照合のため対象直下の.env系ファイルとビルド出力の内容を読みますが、値・内容・生のエラーは出力しません。ファイル変更・ビルド・外部コマンド・通信は行いません。
@@ -388,6 +393,10 @@ It does not check these locations:
 - Codex CLI `~/.codex/history.jsonl`, SQLite files such as `state_*.sqlite` and `thread_history_*.sqlite`, or `~/.codex/shell_snapshots/`.
 
 Use the verification commands in the related Qiita articles to check excluded locations manually.
+
+### Check Codex app-server processes
+
+Run `ai-secret-check scan-processes` (or `node bin/ai-secret-check.js scan-processes`), with optional `--json`. This command is Linux-only and reads `/proc` for processes owned by the current user. It selects processes whose command line contains `app-server` and whose executable name or path contains `codex`, then reports only PIDs, a process kind, and names containing `KEY`, `TOKEN`, `SECRET`, or `PASSWORD` (case-insensitive). Environment values are never printed; the temporary environment buffer is cleared after inspection. Unreadable or exited PIDs are silently skipped. Exit codes are 1 when a matching name is found, 0 when none is found or the OS is unsupported, and 2 when the process list itself cannot be read. It never stops processes or makes network requests. The output includes a hint that `codex app-server daemon stop` may leave `pid-update-loop` behind and that starting with `--no-daemon` avoids creating the daemon. This check is advisory and does not guarantee that no secret remains in another process.
 
 `scan-code [directory] [--json]` is a separate, explicit opt-in source-content check;
 omitting the directory uses cwd. The existing filename-only `scan` behavior is unchanged.
