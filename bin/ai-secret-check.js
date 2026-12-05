@@ -13,8 +13,9 @@ const { runScanShellHistory } = require('./scan-shell-history');
 const { runScanPythonStartup } = require('./scan-python-startup');
 const { runScanInstructions } = require('./scan-instructions');
 const { runScanCode } = require('./scan-code');
+const { runScanProcesses } = require('./scan-processes');
 
-const USAGE = 'Usage: ai-secret-check <scan|scan-code|scan-history|scan-instructions|scan-logs|scan-package|scan-dist|scan-shell-history|scan-python-startup> [ディレクトリ] [--json] [--out dist]';
+const USAGE = 'Usage: ai-secret-check <scan|scan-code|scan-history|scan-instructions|scan-logs|scan-package|scan-dist|scan-shell-history|scan-python-startup|scan-processes> [ディレクトリ] [--json] [--out dist]';
 const HELP = `${USAGE}
 
 コマンド:
@@ -25,11 +26,13 @@ const HELP = `${USAGE}
   scan-logs                   Claude Code / Codex CLIの会話ログから既知の鍵形式を件数だけ報告
   scan-shell-history          シェル履歴の秘密情報らしい行を件数だけ報告（JSON出力非対応）
   scan-python-startup         Python起動時に自動実行される .pth の import 行などを件数だけ報告（JSON出力非対応）
+  scan-processes [--json]     Linux上のCodex app-serverに残るキー名だけを点検（値は出しません）
   scan-package [ディレクトリ]  npmパッケージに入る秘密情報らしいパスを点検（JSON出力非対応）
   scan-dist [ディレクトリ] [--out dist]  ビルド出力の.env値を点検（値・JSON出力なし）
 
 オプション:
   --json     scan / scan-code / scan-history / scan-instructions の結果をJSONで表示
+             scan-processes のプロセス一覧もJSONで表示
   --claude-json  scan-codeで ~/.claude.json のMCPサーバー設定も明示的に確認
   --version  バージョンを表示
   --help     このヘルプを表示`;
@@ -442,6 +445,13 @@ function scanLogs() {
 }
 
 function main(args) {
+  if (args[0] === 'scan-processes') {
+    if (args.length > 2 || (args[1] && args[1] !== '--json')) {
+      console.error(USAGE);
+      return 2;
+    }
+    return runScanProcesses({ jsonOutput: args[1] === '--json' });
+  }
   if (args[0] === 'scan-code') return runScanCode(args.slice(1), isSensitivePath);
   if (args[0] === 'scan-python-startup') {
     if (args.length !== 1) {
