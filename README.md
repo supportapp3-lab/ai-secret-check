@@ -4,7 +4,7 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 
 役に立ったら Star を押してもらえると、続けて改善する励みになります。見落としや誤検出は Issue で教えてください。
 
-次の12項目を点検します。
+次の13項目を点検します。
 
 - Claude Codeの `permissions.deny`
 - Cursorの `.cursorignore`
@@ -18,6 +18,7 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 - 明示的opt-inで、ソース内の `debuglevel=1`、URLクエリの `api_key`、エラー丸ごと出力、pytest の `-l` / `--showlocals` 設定の危険候補（`scan-code`）
 - 明示的opt-inで、対象直下の `.mcp.json` と `.codex/config.toml` にある MCP の環境変数・ヘッダー値の候補（`scan-code`）
 - Linux上の実行ユーザー自身のCodex app-serverに残る秘密関連の環境変数名（`scan-processes`、値は出しません）
+- Claude Code `/export` の既定名 `.txt` に含まれる秘密情報らしいファイル名と値（`scan-exports`、値は出しません）
 
 ## 出力例
 
@@ -72,6 +73,7 @@ node bin/ai-secret-check.js scan-shell-history
 node bin/ai-secret-check.js scan-python-startup
 node bin/ai-secret-check.js scan-processes
 node bin/ai-secret-check.js scan-processes --json
+node bin/ai-secret-check.js scan-exports ./対象ディレクトリ
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ --json
 node bin/ai-secret-check.js scan-instructions
@@ -208,6 +210,14 @@ Claude Code のログ保存先は `CLAUDE_CONFIG_DIR` が設定されていれ�
 対象外の保存先は、関連記事（Qiita）の確認コマンドで手で確かめてください。
 
 この版はローカルの Claude Code / Codex CLI ログ保存仕様を前提にした試験版で、ファイルは読み取るだけです。変更・削除・通信はしません。終了コードは一致なし=0、一致あり=1、使い方または読み取りエラー=2 です。テストには一時ディレクトリのダミーログだけを使います。
+
+### Claude Code `/export` ファイルの点検
+
+```sh
+node bin/ai-secret-check.js scan-exports [ディレクトリ]
+```
+
+指定ディレクトリ（省略時はカレント）の直下だけを確認し、Claude Code `/export` の既定名 `YYYY-MM-DD-HHMMSS-*.txt` に一致する通常ファイルを対象にします。ファイル名と各行を既知の鍵プレフィックスおよび鍵・トークン・秘密情報を表す名前の `KEY=値` 形式で調べます。出力は値を伏せた相対ファイル名、行番号、パターン名、`gitignore` 済みかどうかだけです。Gitリポジトリ外ではignore状態を未確認として扱い、Gitが利用できない場合も読み取り検査は続けます。ファイルの変更・削除、通信、テスト用ファイルの作成は行いません。検出あり=1、一致なし=0、読み取りやignore状態を確認できない場合=2です。既知形式以外の値やネストしたファイルは対象外で、見つからないことは安全の保証ではありません。
 
 ### シェル履歴の鍵点検
 
