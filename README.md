@@ -18,6 +18,7 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 - 明示的opt-inで、ソース内の `debuglevel=1`、URLクエリの `api_key`、エラー丸ごと出力、pytest の `-l` / `--showlocals` 設定の危険候補（`scan-code`）
 - 明示的opt-inで、対象直下の `.mcp.json` と `.codex/config.toml` にある MCP の環境変数・ヘッダー値の候補（`scan-code`）
 - Linux上の実行ユーザー自身のCodex app-serverに残る秘密関連の環境変数名（`scan-processes`、値は出しません）
+- Claude Code の許可ルール内の秘密値候補（`node bin/ai-secret-check.js scan-allow-rules [ディレクトリ]`、既定はカレント。プロジェクトの2設定とホームの `~/.claude/settings.json` のみ読み取り、ルール番号・検出種別・Git状態を表示します。値は表示しません。終了コード: 一致なし `0`、検出 `1`、読込・引数エラー `2`）
 - Claude Code `/export` の既定名 `.txt` に含まれる秘密情報らしいファイル名と値（`scan-exports`、値は出しません）
 
 ## 出力例

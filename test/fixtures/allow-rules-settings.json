@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(X_AUTH=dummy-0000000000 node app.js)",
+      "Bash(npm test)",
+      "Bash(X_AUTH=short node app.js)",
+      "Bash(curl https://example.invalid/webhooks/123456789012345678/dummy7890abcdefghij)",
+      "Bash(node -e \"require('node:fs').writeFileSync('should-not-exist','bad')\")"
+    ],
+    "ask": [
+      "WebFetch(https://example.invalid/hook?api_key=dummy-queryvalue)",
+      "WebFetch(https://EXAMPLEUSER:EXAMPLEPASS@example.invalid/hook)"
+    ],
+    "deny": [
+      null,
+      "Bash(curl -H 'Authorization: Bearer ghp_T000000000000000000000000000000000000' https://example.invalid)",
+      "Bash(APP_FLAG=\"dummy quoted value\" node app.js)"
+    ]
+  }
+}

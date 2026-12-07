@@ -27,14 +27,14 @@ function safeName(name) {
   return safe;
 }
 
-function matchingTypes(text) {
+function matchingTypes(text, { includeAssignments = true } = {}) {
   const types = new Set();
   for (const { type, regex } of TOKEN_PATTERNS) {
     regex.lastIndex = 0;
     if (regex.test(text)) types.add(type);
   }
   KEY_ASSIGNMENT.lastIndex = 0;
-  if (KEY_ASSIGNMENT.test(text)) types.add('KEY=値形式');
+  if (includeAssignments && KEY_ASSIGNMENT.test(text)) types.add('KEY=値形式');
   return [...types];
 }
 
