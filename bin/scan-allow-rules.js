@@ -82,9 +82,7 @@ function git(cwd, args) {
     }
   }
   if (!executable) return { error: { code: 'ENOENT' } };
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => (
-    !/^(?:GIT_(?:TRACE|CURL_VERBOSE|DIR$|WORK_TREE$|INDEX_FILE$|COMMON_DIR$|CONFIG_PARAMETERS$|CONFIG_COUNT$|CONFIG_KEY_|CONFIG_VALUE_))/i.test(key)
-  )));
+  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
   return spawnSync(executable, args, {
     cwd, encoding: 'utf8', windowsHide: true, timeout: 5000,
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -94,8 +92,9 @@ function git(cwd, args) {
 
 function gitStatus(fullPath) {
   const top = git(path.dirname(fullPath), ['rev-parse', '--show-toplevel']);
-  if (top.error || top.status !== 0 || !top.stdout.trim()) return '未確認';
-  const root = top.stdout.trim();
+  if (top.error || top.status !== 0) return '未確認';
+  const root = top.stdout.replace(/\r?\n$/, '');
+  if (!root) return '未確認';
   const relative = path.relative(root, fullPath).split(path.sep).join('/');
   if (!relative || relative === '..' || relative.startsWith('../') || path.isAbsolute(relative)) return '未確認';
   const tracked = git(root, ['--literal-pathspecs', 'ls-files', '--error-unmatch', '--', relative]);
@@ -117,7 +116,7 @@ function readSettings(fullPath) {
       return { error: '通常の設定ファイルではないためスキップ' };
     }
     if (file.size > MAX_BYTES) return { error: '設定ファイルのサイズ上限を超過' };
-    const fd = fs.openSync(fullPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0));
+    const fd = fs.openSync(fullPath, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0) | (fs.constants.O_NONBLOCK || 0));
     try {
       const opened = fs.fstatSync(fd);
       const latest = fs.lstatSync(fullPath);

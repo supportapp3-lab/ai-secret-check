@@ -17,13 +17,15 @@ function setup(t) {
   t.after(() => fs.rmSync(temp, { recursive: true, force: true }));
   const emptyGitConfig = path.join(temp, 'gitconfig');
   fs.writeFileSync(emptyGitConfig, '');
-  const env = { ...process.env, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: emptyGitConfig, GIT_CONFIG_NOSYSTEM: '1' };
+  const clean = Object.fromEntries(Object.entries(process.env).filter(([key]) => !/^GIT_/i.test(key)));
+  const env = { ...clean, HOME: home, USERPROFILE: home, GIT_CONFIG_GLOBAL: emptyGitConfig, GIT_CONFIG_NOSYSTEM: '1' };
   return {
     root, home,
     scan: (args = [], extra = {}) => spawnSync(process.execPath, [cli, 'scan-allow-rules', ...args], {
-      cwd: root, encoding: 'utf8', env: { ...env, ...extra },
+      cwd: root, encoding: 'utf8', timeout: 8000, env: { ...env, ...extra },
     }),
     git: (...args) => spawnSync('git', args, { cwd: root, encoding: 'utf8', env }),
+    gitAt: (cwd, ...args) => spawnSync('git', args, { cwd, encoding: 'utf8', env }),
   };
 }
 
@@ -144,4 +146,54 @@ test('does not read a redirected .claude directory', (t) => {
   assert.match(result.stderr, /通常の設定ファイルではない/);
   assert.equal(result.stdout, '');
   assert.doesNotMatch(result.stderr, /synthetic-value/);
+});
+
+test('Git overrides do not redirect classification or write elsewhere', (t) => {
+  const { root, home, scan, git } = setup(t);
+  const init = git('init', '--quiet');
+  if (init.error?.code === 'ENOENT') return t.skip('Git unavailable');
+  assert.equal(init.status, 0, init.stderr);
+  const local = path.join(root, '.claude', 'settings.json');
+  write(root, 'settings.json', { allow: ['Bash(X=dummy-test-value test)'] });
+  assert.equal(git('add', '--', '.claude/settings.json').status, 0);
+  const unrelated = path.join(home, 'not-an-index');
+  const before = fs.readFileSync(local);
+  const result = scan([], {
+    GIT_DIR: path.join(home, '.git'),
+    GIT_WORK_TREE: home,
+    GIT_INDEX_FILE: unrelated,
+    GIT_CONFIG_COUNT: '1',
+    GIT_CONFIG_KEY_0: 'core.bare',
+    GIT_CONFIG_VALUE_0: 'true',
+  });
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /追跡済み/);
+  assert.equal(fs.existsSync(unrelated), false);
+  assert.deepEqual(fs.readFileSync(local), before);
+});
+
+test('Git repository paths ending in a space retain their classification', (t) => {
+  if (process.platform === 'win32') return t.skip('Windows does not use POSIX trailing-space paths');
+  const { root, scan, gitAt } = setup(t);
+  const spaced = path.join(root, 'spaced repo ');
+  fs.mkdirSync(path.join(spaced, '.claude'), { recursive: true });
+  const init = gitAt(spaced, 'init', '--quiet');
+  if (init.error?.code === 'ENOENT') return t.skip('Git unavailable');
+  assert.equal(init.status, 0);
+  write(spaced, 'settings.json', { allow: ['Bash(X=dummy-test-value test)'] });
+  const result = scan([spaced]);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /未追跡/);
+});
+
+test('a non-regular settings path is skipped without opening it', (t) => {
+  if (process.platform === 'win32') return t.skip('FIFO unavailable on Windows');
+  const { root, scan } = setup(t);
+  const file = path.join(root, '.claude', 'settings.local.json');
+  const pipe = spawnSync('mkfifo', [file], { timeout: 3000 });
+  if (pipe.error?.code === 'ENOENT') return t.skip('mkfifo unavailable');
+  assert.equal(pipe.status, 0);
+  const result = scan();
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /通常の設定ファイルではない/);
 });
