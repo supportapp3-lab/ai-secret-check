@@ -308,6 +308,88 @@ test('Claude Code deny rules distinguish matching from non-matching paths', (t) 
   assert.doesNotMatch(textResult.stdout, /修正例: Claude Code: "Read\(\.\/\.env\)"/);
 });
 
+test('Claude settings validation skips only invalid documents in text and JSON output', (t) => {
+  const cases = [
+    { name: 'malformed syntax', malformed: true, invalid: true },
+    { name: 'zero', value: 0, invalid: true },
+    { name: 'negative', value: -2, invalid: true },
+    { name: 'fraction', value: 1.5, invalid: true },
+    { name: 'numeric string', value: '7', invalid: true },
+    { name: 'unrelated string', value: 'SYNTHETIC_SETTINGS_MARKER', invalid: true },
+    { name: 'null', value: null, invalid: true },
+    { name: 'boolean', value: true, invalid: true },
+    { name: 'object', value: {}, invalid: true },
+    { name: 'array', value: [], invalid: true },
+    { name: 'absent', absent: true, invalid: false },
+    { name: 'minimum', value: 1, invalid: false },
+    { name: 'positive integer', value: 7, invalid: false },
+  ];
+  const sources = [
+    '.claude/settings.json',
+    '.claude/settings.local.json',
+    'CLAUDE_CONFIG_DIR/settings.json',
+  ];
+
+  for (const fixture of cases) {
+    for (let selected = 0; selected < sources.length; selected++) {
+      const root = makeFixture(t);
+      const home = makeFixture(t);
+      const configDir = makeFixture(t);
+      const files = [
+        [root, '.claude/settings.json'],
+        [root, '.claude/settings.local.json'],
+        [configDir, 'settings.json'],
+      ];
+      for (let index = 0; index < files.length; index++) {
+        const filename = `.env.synthetic-${index}`;
+        write(root, filename, 'SYNTHETIC_ENV_MARKER');
+        const settings = {
+          fixtureNote: 'SYNTHETIC_SETTINGS_MARKER',
+          permissions: { deny: [`Read(./${filename})`] },
+        };
+        if (index === selected && !fixture.absent && !fixture.malformed) {
+          settings.cleanupPeriodDays = fixture.value;
+        }
+        let text = JSON.stringify(settings);
+        if (index === selected && fixture.malformed) text = `${text.slice(0, -1)},}`;
+        write(files[index][0], files[index][1], text);
+      }
+
+      const warning = fixture.malformed
+        ? `${sources[selected]} はJSONとして読めず、拒否設定を判定できません`
+        : `${sources[selected]}: cleanupPeriodDays が1以上の整数でないため、拒否設定を判定できません`;
+      for (const json of [false, true]) {
+        const context = `${fixture.name}, ${sources[selected]}, ${json ? 'JSON' : 'text'}`;
+        const result = run(['scan', root, ...(json ? ['--json'] : [])], os.tmpdir(), {
+          HOME: home,
+          CLAUDE_CONFIG_DIR: configDir,
+        });
+        assert.equal(result.status, 1, context);
+        const combined = result.stdout + result.stderr;
+        assert.doesNotMatch(combined, /SYNTHETIC_(SETTINGS|ENV)_MARKER/, context);
+        if (fixture.invalid) {
+          assert.ok(combined.includes(warning), context);
+        } else {
+          assert.doesNotMatch(combined, /拒否設定を判定できません/, context);
+        }
+        if (!json) continue;
+
+        const output = JSON.parse(result.stdout);
+        assert.deepEqual(output.warnings, fixture.invalid ? [warning] : [], context);
+        for (let index = 0; index < sources.length; index++) {
+          const item = output.results.find((entry) => entry.path === `.env.synthetic-${index}`);
+          assert.ok(item, context);
+          const skipped = fixture.invalid && index === selected;
+          assert.equal(item.agents.claudeCode, skipped
+            ? '拒否設定なし → 読める可能性あり'
+            : `拒否設定あり（${sources[index]}）`, context);
+          if (!skipped) assert.equal(item.suggestions.claudeCode, null, context);
+        }
+      }
+    }
+  }
+});
+
 test('text output labels Cursor correction examples when the Claude Code example is omitted', (t) => {
   const root = makeFixture(t);
   write(root, '.env', 'SECRET_VALUE_SHOULD_NOT_APPEAR');
