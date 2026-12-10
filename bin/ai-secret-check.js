@@ -178,6 +178,12 @@ function loadClaudeDenyPatterns(root, warnings) {
 
     try {
       const settings = JSON.parse(text);
+      if (settings != null
+          && Object.prototype.hasOwnProperty.call(settings, 'cleanupPeriodDays')
+          && (!Number.isInteger(settings.cleanupPeriodDays) || settings.cleanupPeriodDays < 1)) {
+        warnings.push(`${source}: cleanupPeriodDays が1以上の整数でないため、拒否設定を判定できません`);
+        continue;
+      }
       const deny = settings && settings.permissions && settings.permissions.deny;
       if (Array.isArray(deny)) {
         for (const rule of deny) {

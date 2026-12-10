@@ -345,6 +345,8 @@ node bin/ai-secret-check.js scan-dist --out build
 
 `scan`は対象ファイルの中身や値を開かず、表示もしません。.claude/settings.json、.claude/settings.local.json、ユーザー設定（~/.claude/settings.json または CLAUDE_CONFIG_DIR/settings.json）、.cursorignore は設定確認に必要な場合だけ読みます。Codexのユーザー設定と対象直下の .codex/config.toml は上記の判定に必要な範囲で解析し、トークンなど無関係な設定値や解析に失敗した行の内容は出力しません。.claudeignore は存在のみを確認します。スキャンは読み取り専用で、ファイルの作成・変更・削除をせず、外部コマンドの実行や外部通信もしません。
 
+Claude設定のJSON構文が不正な場合、または明示された `cleanupPeriodDays` が数値の1以上の整数でない場合は、固定の警告と設定元だけを表示し、その文書の拒否設定を判定から除外します。他の設定ファイルの拒否設定は引き続き使用し、設定値や生の解析エラーは表示しません。
+
 `scan-dist`は照合のため対象直下の.env系ファイルとビルド出力の内容を読みますが、値・内容・生のエラーは出力しません。ファイル変更・ビルド・外部コマンド・通信は行いません。
 
 `scan-history` も読み取り専用で、内容を取得する `git show <rev>:<path>`、`git cat-file -p`、`git grep` は実行しません。
