@@ -4,6 +4,24 @@ AIコーディングエージェントから `.env` や鍵が読めないかを�
 
 役に立ったら Star を押してもらえると、続けて改善する励みになります。見落としや誤検出は Issue で教えてください。
 
+## まず1行で試す（Claude Code）
+
+プロジェクトのルートで、確認したい項目の1行を実行します。
+
+~~~sh
+npx github:supportapp3-lab/ai-secret-check scan .
+npx github:supportapp3-lab/ai-secret-check scan-allow-rules .
+npx github:supportapp3-lab/ai-secret-check scan-logs
+~~~
+
+- `scan .`：`.env` などのパスが Claude Code の `permissions.deny` に該当するかを確認します。
+- `scan-allow-rules .`：`.claude/settings.local.json` などの許可ルールに秘密の値が残っていないか点検し、対象設定ファイルの Git 状態も表示します。
+- `scan-logs`：Claude Code と Codex CLI の会話ログにある既知の鍵形式を検出し、件数を報告します。
+
+3つの点検は読み取り専用で、秘密の値は出力せず、点検自体は外部通信しません。`npx` がパッケージを取得する際は GitHub への通信が発生する場合があります。
+
+詳しい引数とローカルでの実行方法は[使い方](#使い方)を参照してください。
+
 次の13項目を点検します。
 
 - Claude Codeの `permissions.deny`
@@ -392,6 +410,22 @@ Cursor ignore rules, Codex permission profiles, Claude Code conversation logs,
 and `.env` paths recorded in Git history. It does not print secret values, modify
 files, or make network requests. Results are advisory and do not guarantee that
 secrets are protected.
+
+### Claude Code quick start
+
+From the project root, run the line for the check you need:
+
+~~~sh
+npx github:supportapp3-lab/ai-secret-check scan .
+npx github:supportapp3-lab/ai-secret-check scan-allow-rules .
+npx github:supportapp3-lab/ai-secret-check scan-logs
+~~~
+
+- `scan .`: checks whether paths such as `.env` match Claude Code deny rules.
+- `scan-allow-rules .`: checks Claude Code allow rules for possible secret values and reports the settings files' Git status.
+- `scan-logs`: reports counts of known key patterns in Claude Code and Codex CLI conversation logs.
+
+All three checks are read-only, do not print secret values, and make no network requests themselves. `npx` may contact GitHub to fetch the package. See [Usage](#使い方) for details.
 
 ### scan-logs target scope
 
