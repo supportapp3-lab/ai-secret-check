@@ -22,7 +22,7 @@ npx github:supportapp3-lab/ai-secret-check scan-logs
 
 詳しい引数とローカルでの実行方法は[使い方](#使い方)を参照してください。
 
-次の13項目を点検します。
+次の項目を点検します。
 
 - Claude Codeの `permissions.deny`
 - Cursorの `.cursorignore`
@@ -38,6 +38,7 @@ npx github:supportapp3-lab/ai-secret-check scan-logs
 - Linux上の実行ユーザー自身のCodex app-serverに残る秘密関連の環境変数名（`scan-processes`、値は出しません）
 - Claude Code の許可ルール内の秘密値候補（`node bin/ai-secret-check.js scan-allow-rules [ディレクトリ]`、既定はカレント。プロジェクトの2設定とホームの `~/.claude/settings.json` のみ読み取り、ルール番号・検出種別・Git状態を表示します。値は表示しません。終了コード: 一致なし `0`、検出 `1`、読込・引数エラー `2`）
 - Claude Code `/export` の既定名 `.txt` に含まれる秘密情報らしいファイル名と値（`scan-exports`、値は出しません）
+- Claude Code の認証ヘルパー設定と保存済み承認・拒否の件数（`scan-claude-auth`）
 
 ## 出力例
 
@@ -93,6 +94,7 @@ node bin/ai-secret-check.js scan-python-startup
 node bin/ai-secret-check.js scan-processes
 node bin/ai-secret-check.js scan-processes --json
 node bin/ai-secret-check.js scan-exports ./対象ディレクトリ
+node bin/ai-secret-check.js scan-claude-auth ./対象ディレクトリ --json
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ
 node bin/ai-secret-check.js scan-history ./対象ディレクトリ --json
 node bin/ai-secret-check.js scan-instructions
@@ -109,6 +111,32 @@ node bin/ai-secret-check.js --help
 調べる対象フォルダの親からファイルシステムのルートまでにある `.env` は、存在だけを確認し、パスを注意書きとして表示します（python-dotenv の `load_dotenv()` などが読むことがあります）。中身は読まず、`.env.*` は対象外で、`--json` と終了コードには影響しません。
 
 ディレクトリを省略するとカレントディレクトリを調べます。--version と引数なしの使い方表示も利用できます。終了コードは、読めそうな対象ファイルがない場合 0、ある場合 1、引数や対象ディレクトリが不正な場合 2 です。サンプル環境変数ファイルだけの場合は INFO として表示し、終了コードは 0 です。
+
+### Claude Code の認証設定を点検する
+
+```sh
+node bin/ai-secret-check.js scan-claude-auth [ディレクトリ] [--json]
+```
+
+ディレクトリを省略するとカレントディレクトリを使います。プロジェクトとホームの
+`.claude/settings.json` および `.claude/settings.local.json` で、トップレベルの
+`apiKeyHelper` の有無を確認します。ヘルパーに Anthropic API キーらしい文字列が
+あれば `high`、環境変数 `ANTHROPIC_API_KEY` が併存すれば `medium` として報告します。
+環境変数は空でも存在として扱い、値は取得しません。
+
+現在の `~/.claude.json` と `~/.claude/backups/` 直下の `.claude.json`、
+`.claude.json.backup`、`.claude.json.backup.*` から、`customApiKeyResponses` の
+`approved` と `rejected` の配列の長さだけを集計します。JSON 出力の `responses.current`
+に現在の件数、`responses.backups` にバックアップの合計件数を出します。テキスト出力では
+それぞれのパスを表示名にして別々の行に出します。シンボリックリンクや通常ファイル以外はスキップします。
+ファイルがなければそのまま進み、壊れた JSON や読み取れないファイル、16 MiB を超える
+ファイルは固定の表示名で警告して点検を続けます。
+
+出力にヘルパーのコマンド、キーの値や断片、配列の中身、バックアップのファイル名は含めません。
+Claude Code やヘルパーの起動、ファイルの変更、外部通信は行いません。
+`high` または `medium` の検出がある場合や、現在またはバックアップの承認・拒否が
+1 件以上ある場合は終了コード `1` です。問題のないヘルパー設定、警告、空の配列だけであれば
+`0` です。引数が不正なら `2` です。
 
 ### ソースと Git リモートの危険候補を点検する（明示的opt-in）
 
@@ -426,6 +454,15 @@ npx github:supportapp3-lab/ai-secret-check scan-logs
 - `scan-logs`: reports counts of known key patterns in Claude Code and Codex CLI conversation logs.
 
 All three checks are read-only, do not print secret values, and make no network requests themselves. `npx` may contact GitHub to fetch the package. See [Usage](#使い方) for details.
+
+`scan-claude-auth [directory] [--json]` checks the four user and project Claude Code
+settings files for a top-level `apiKeyHelper`, flags likely literal Anthropic keys
+and coexistence with `ANTHROPIC_API_KEY`, and reports approved and rejected array
+counts for the current home `.claude.json` and aggregate counts for direct regular
+files named `.claude.json`, `.claude.json.backup`, or `.claude.json.backup.*` in
+`~/.claude/backups/`. It runs offline and reports only fixed labels, counts, and
+sanitized notices. A risk finding or a positive count in either group exits 1.
+A helper path alone, warnings alone, and empty arrays exit 0. Invalid arguments exit 2.
 
 ### scan-logs target scope
 

@@ -16,8 +16,9 @@ const { runScanCode } = require('./scan-code');
 const { runScanProcesses } = require('./scan-processes');
 const { runScanExports } = require('./scan-exports');
 const { runScanAllowRules } = require('./scan-allow-rules');
+const { runScanClaudeAuth } = require('./scan-claude-auth');
 
-const USAGE = 'Usage: ai-secret-check <scan|scan-code|scan-history|scan-instructions|scan-logs|scan-package|scan-dist|scan-shell-history|scan-python-startup|scan-processes|scan-exports|scan-allow-rules> [ディレクトリ] [--json] [--out dist]';
+const USAGE = 'Usage: ai-secret-check <scan|scan-code|scan-history|scan-instructions|scan-logs|scan-package|scan-dist|scan-shell-history|scan-python-startup|scan-processes|scan-exports|scan-allow-rules|scan-claude-auth> [ディレクトリ] [--json] [--out dist]';
 const HELP = `${USAGE}
 
 コマンド:
@@ -31,12 +32,13 @@ const HELP = `${USAGE}
   scan-processes [--json]     Linux上のCodex app-serverに残るキー名だけを点検（値は出しません）
   scan-exports [ディレクトリ] Claude Code /export の既定名 .txt を点検（値は出しません）
   scan-allow-rules [ディレクトリ] Claude Code の許可ルールに残った秘密値を点検（読み取り専用）
+  scan-claude-auth [ディレクトリ] Claude Code の認証設定を点検（読み取り専用）
   scan-package [ディレクトリ]  npmパッケージに入る秘密情報らしいパスを点検（JSON出力非対応）
   scan-dist [ディレクトリ] [--out dist]  ビルド出力の.env値を点検（値・JSON出力なし）
 
 オプション:
   --json     scan / scan-code / scan-history / scan-instructions の結果をJSONで表示
-             scan-processes のプロセス一覧もJSONで表示
+             scan-processes / scan-claude-auth の結果もJSONで表示
   --claude-json  scan-codeで ~/.claude.json のMCPサーバー設定も明示的に確認
   --version  バージョンを表示
   --help     このヘルプを表示`;
@@ -502,7 +504,7 @@ function main(args) {
     console.log(HELP);
     return 0;
   }
-  if (!['scan', 'scan-history', 'scan-instructions'].includes(args[0])) {
+  if (!['scan', 'scan-history', 'scan-instructions', 'scan-claude-auth'].includes(args[0])) {
     console.error(USAGE);
     return 2;
   }
@@ -515,13 +517,14 @@ function main(args) {
   }
   const jsonOutput = jsonIndexes.length === 1;
   const positional = rest.filter((value) => value !== '--json');
-  if (positional.length > 1 || (['scan-history', 'scan-instructions'].includes(args[0])
+  if (positional.length > 1 || (args[0] !== 'scan'
       && positional.some((value) => value.startsWith('-')))) {
     console.error(USAGE);
     return 2;
   }
   const run = args[0] === 'scan-history' ? runScanHistory
-    : args[0] === 'scan-instructions' ? runScanInstructions : runScan;
+    : args[0] === 'scan-instructions' ? runScanInstructions
+    : args[0] === 'scan-claude-auth' ? runScanClaudeAuth : runScan;
   return run(positional[0] || process.cwd(), jsonOutput);
 }
 
