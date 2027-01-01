@@ -92,6 +92,47 @@ function inspectCandidate(directory, relativePath) {
   return { fullPath: candidatePath, sizeBytes: stat.size };
 }
 
+// Check each directory before looking up any child, including Windows junctions.
+function isPlainDirectory(directory) {
+  if (isHomeConfigPath(directory)) return false;
+  const stat = fs.lstatSync(directory, { throwIfNoEntry: false });
+  return stat?.isDirectory() && !stat.isSymbolicLink()
+    && (process.platform !== 'win32' || path.relative(directory, fs.realpathSync.native(directory)) === '');
+}
+
+function listSkills(target, gitRoot) {
+  const skills = [];
+  const claude = path.join(target, '.claude');
+  if (isHomeConfigPath(claude) || path.relative(target, fs.realpathSync.native(target)) !== ''
+      || !isPlainDirectory(claude)) return skills;
+
+  function addFile(directory, fileName) {
+    const file = inspectCandidate(directory, fileName);
+    if (!file) return;
+    skills.push({
+      path: file.fullPath,
+      fileName,
+      sizeBytes: file.sizeBytes,
+      outsideGitRoot: gitRoot === null ? 'Git管理外' : !isWithinGitRoot(gitRoot, file.fullPath),
+    });
+  }
+
+  const skillRoot = path.join(claude, 'skills');
+  if (isPlainDirectory(skillRoot)) {
+    for (const name of fs.readdirSync(skillRoot).sort()) {
+      const directory = path.join(skillRoot, name);
+      if (isPlainDirectory(directory)) addFile(directory, 'SKILL.md');
+    }
+  }
+  const commands = path.join(claude, 'commands');
+  if (isPlainDirectory(commands)) {
+    for (const name of fs.readdirSync(commands).sort()) {
+      if (name.endsWith('.md')) addFile(commands, name);
+    }
+  }
+  return skills;
+}
+
 function scanInstructions(targetDirectory) {
   const target = path.resolve(targetDirectory);
   const gitRoot = findGitRoot(target);
@@ -120,6 +161,7 @@ function scanInstructions(targetDirectory) {
 
   return {
     results,
+    skills: listSkills(target, gitRoot),
     gitRoot: gitRoot || 'Git管理外',
     message: results.length ? `指示ファイルが ${results.length}件あります。` : '指示ファイルは見つかりませんでした。',
   };
@@ -135,19 +177,23 @@ function runScanInstructions(directory, jsonOutput) {
     if (jsonOutput) console.log(JSON.stringify(output, null, 2));
     else {
       console.log(output.message);
-      for (const entry of output.results) {
-        console.log(`${JSON.stringify(entry.path)} (${entry.fileName})`);
+      function printEntry(entry) {
+        console.log(`${JSON.stringify(entry.path)} (${JSON.stringify(entry.fileName).slice(1, -1)})`);
         console.log(`  サイズ: ${entry.sizeBytes} バイト`);
-        console.log(`  対象ディレクトリより上の階層: ${entry.aboveTarget ? 'はい' : 'いいえ'}`);
+        if (entry.aboveTarget !== undefined) console.log(`  対象ディレクトリより上の階層: ${entry.aboveTarget ? 'はい' : 'いいえ'}`);
         const outsideGitRoot = entry.outsideGitRoot === 'Git管理外'
           ? 'Git管理外' : entry.outsideGitRoot ? 'はい' : 'いいえ';
         console.log(`  Git ルートの外: ${outsideGitRoot}`);
       }
+      output.results.forEach(printEntry);
+      console.log('Skills・カスタムコマンド');
+      if (output.skills.length === 0) console.log('なし');
+      output.skills.forEach(printEntry);
       console.log('この出力はファイルの場所とサイズだけです。各ツールが実際に読み込むかは、各ツールの設定と公式ドキュメントを確認してください。');
     }
     return 0;
   } catch (error) {
-    if (jsonOutput) console.log(JSON.stringify({ results: [], error: error.message }));
+    if (jsonOutput) console.log(JSON.stringify({ results: [], skills: [], error: error.message }));
     else console.error(error.message);
     return 2;
   }

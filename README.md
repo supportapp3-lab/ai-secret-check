@@ -347,6 +347,8 @@ node bin/ai-secret-check.js scan-instructions ./対象ディレクトリ --json
 
 指定ディレクトリ（省略時はカレントディレクトリ）と、その親からファイルシステムのルートまでを調べます。各階層の `CLAUDE.md`、`CLAUDE.local.md`、`.claude/CLAUDE.md`、`AGENTS.md`、`AGENTS.override.md` について、見つかったパス・ファイル名・サイズ（バイト）・対象より上の階層か・Gitルートの外かを表示します。Git管理外の対象ではその旨を表示します。ホームディレクトリのClaude Code / Codex設定ディレクトリ（`~/.claude/`、`~/.codex/`）は点検対象外です。
 
+「Skills・カスタムコマンド」には、指定ディレクトリ直下の `.claude/skills/*/SKILL.md` と `.claude/commands/*.md` のみを一覧します。親階層・ホームの `~/.claude/`・シンボリックリンクは対象外です。該当なしの場合は「なし」と表示し、`--json` では `skills` が空配列になります。
+
 ファイルの中身は読みません。作成・変更・外部通信もせず、Gitが利用できる場合もローカルの `git rev-parse --show-toplevel` でルートだけを確認します。指示ファイルの場所を示すだけで、各ツールが実際に読み込むかは各ツールの設定と公式ドキュメントを確認してください。見つからない場合はその旨を表示し、終了コード0で終了します。
 
 ### npmパッケージの配布ファイル点検
@@ -438,6 +440,10 @@ Cursor ignore rules, Codex permission profiles, Claude Code conversation logs,
 and `.env` paths recorded in Git history. It does not print secret values, modify
 files, or make network requests. Results are advisory and do not guarantee that
 secrets are protected.
+
+`scan-instructions` also lists metadata for `.claude/skills/*/SKILL.md` and
+`.claude/commands/*.md` only under the target directory, excluding parents and
+`~/.claude/`. It never reads their contents. JSON includes a `skills` array.
 
 ### Claude Code quick start
 
